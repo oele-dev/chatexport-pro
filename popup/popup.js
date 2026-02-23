@@ -1,120 +1,186 @@
 /**
- * IAProjectExport — Popup Script
+ * ChatExport Pro — Popup Script
  * Routes: popup → content script (API) → service worker (download)
  */
 
 const $ = (sel) => document.querySelector(sel);
+
+const platformBadge = $('#platformBadge');
+const emptyState = $('#emptyState');
+const chatCard = $('#chatCard');
+const chatTitle = $('#chatTitle');
 const btnChat = $('#btnExportChat');
+const projectCard = $('#projectCard');
+const projectTitle = $('#projectTitle');
+const projectSub = $('#projectSub');
 const btnProject = $('#btnExportProject');
-const pageStatus = $('#pageStatus');
-const progressEl = $('#progress');
-const progressText = $('#progressText');
-const resultEl = $('#result');
-const resultText = $('#resultText');
-const errorEl = $('#error');
-const errorText = $('#errorText');
+const progressBar = $('#progressBar');
+const progressFill = $('#progressFill');
+const progressLabel = $('#progressLabel');
+const progressCount = $('#progressCount');
+const toast = $('#toast');
+const toastIcon = $('#toastIcon');
+const toastText = $('#toastText');
+const toastRetry = $('#toastRetry');
 
 let currentContext = null;
 let activeTabId = null;
+let lastAction = null;
+let toastTimer = null;
 
-// Detect page context on popup open
+// Listen for progress updates from content script
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.action === 'exportProgress') {
+    updateProgress(msg.current, msg.total);
+  }
+});
+
 async function detectContext() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url) { setStatus('No active tab'); return; }
+    if (!tab?.url) { showEmpty(); return; }
 
     activeTabId = tab.id;
     const url = new URL(tab.url);
 
     if (!url.hostname.includes('chatgpt.com') && !url.hostname.includes('chat.openai.com')) {
-      setStatus('Navigate to chatgpt.com to export');
+      showEmpty();
       return;
     }
 
+    platformBadge.classList.remove('hidden');
+
     const response = await chrome.tabs.sendMessage(tab.id, { action: 'getPageContext' });
     if (!response) {
-      setStatus('Refresh the ChatGPT page and try again');
+      showEmpty();
       return;
     }
 
     currentContext = response;
 
     if (response.type === 'conversation') {
-      setStatus('Chat detected — ready to export');
-      btnChat.disabled = false;
+      chatCard.classList.remove('hidden');
+      chatTitle.textContent = document.title?.replace(' | ChatGPT', '').replace('ChatGPT - ', '') || 'Conversation';
+      // Fetch actual title from content script context
+      fetchChatTitle();
     } else if (response.type === 'project') {
       const name = response.projectName || response.projectId;
-      setStatus('Project: ' + name);
-      btnChat.disabled = !response.conversationId;
-      btnProject.disabled = false;
+      projectCard.classList.remove('hidden');
+      projectTitle.textContent = name;
+      projectSub.textContent = 'ZIP archive';
+      if (response.conversationId) {
+        chatCard.classList.remove('hidden');
+        chatTitle.textContent = 'Current conversation';
+      }
     } else {
-      setStatus('Open a chat or project to export');
+      showEmpty();
     }
   } catch (e) {
-    setStatus('Refresh the ChatGPT page and try again');
+    showEmpty();
   }
 }
 
-function setStatus(text) { pageStatus.textContent = text; }
-
-function showProgress(msg) {
-  progressEl.classList.remove('hidden');
-  progressText.textContent = msg;
-  resultEl.classList.add('hidden');
-  errorEl.classList.add('hidden');
-  btnChat.disabled = true;
-  btnProject.disabled = true;
+function showEmpty() {
+  emptyState.classList.remove('hidden');
 }
 
-function showResult(msg) {
-  progressEl.classList.add('hidden');
-  resultEl.classList.remove('hidden');
-  resultText.textContent = msg;
+async function fetchChatTitle() {
+  // Try to get a better title from the tab
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.title) {
+      const clean = tab.title.replace(' | ChatGPT', '').replace('ChatGPT - ', '').trim();
+      if (clean && clean !== 'ChatGPT') {
+        chatTitle.textContent = clean;
+      }
+    }
+  } catch (e) { /* ignore */ }
 }
 
-function showError(msg) {
-  progressEl.classList.add('hidden');
-  errorEl.classList.remove('hidden');
-  errorText.textContent = msg;
+function showProgress(current, total) {
+  progressBar.classList.remove('hidden');
+  updateProgress(current, total);
+}
+
+function updateProgress(current, total) {
+  const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+  progressFill.style.width = pct + '%';
+  progressCount.textContent = current + '/' + total;
+}
+
+function hideProgress() {
+  progressBar.classList.add('hidden');
+  progressFill.style.width = '0%';
+}
+
+function showToast(type, message, retryFn) {
+  clearTimeout(toastTimer);
+  toast.className = 'toast toast-' + type;
+  toastIcon.textContent = type === 'success' ? '✓' : '✕';
+  toastText.textContent = message;
+
+  if (retryFn) {
+    toastRetry.classList.remove('hidden');
+    toastRetry.onclick = retryFn;
+  } else {
+    toastRetry.classList.add('hidden');
+  }
+
+  if (type === 'success') {
+    toastTimer = setTimeout(() => { toast.classList.add('hidden'); }, 3000);
+  }
+}
+
+function setExporting(exporting) {
+  btnChat.disabled = exporting;
+  btnProject.disabled = exporting;
 }
 
 // Export single chat
-btnChat.addEventListener('click', async () => {
+async function doExportChat() {
   if (!currentContext || !activeTabId) return;
   const conversationId = currentContext.conversationId;
-  if (!conversationId) { showError('No conversation detected'); return; }
+  if (!conversationId) { showToast('error', 'No conversation detected'); return; }
 
-  showProgress('Fetching conversation...');
+  setExporting(true);
+  toast.classList.add('hidden');
+  showProgress(0, 1);
+  lastAction = 'chat';
 
   try {
-    // Ask content script to fetch + convert (it has cookies)
     const result = await chrome.tabs.sendMessage(activeTabId, {
       action: 'exportChat',
       conversationId: conversationId
     });
 
-    if (result?.error) { showError(result.error); return; }
+    if (result?.error) throw new Error(result.error);
 
-    showProgress('Downloading...');
+    updateProgress(1, 1);
 
-    // Send to service worker for download
     await chrome.runtime.sendMessage({
       action: 'downloadMarkdown',
       markdown: result.markdown,
       filename: result.filename
     });
 
-    showResult('Exported: ' + result.filename);
+    hideProgress();
+    showToast('success', 'Exported: ' + result.filename);
   } catch (e) {
-    showError(e.message || 'Export failed');
+    hideProgress();
+    showToast('error', e.message || 'Export failed', doExportChat);
+  } finally {
+    setExporting(false);
   }
-});
+}
 
 // Export project
-btnProject.addEventListener('click', async () => {
+async function doExportProject() {
   if (!currentContext || currentContext.type !== 'project' || !activeTabId) return;
 
-  showProgress('Fetching project conversations...');
+  setExporting(true);
+  toast.classList.add('hidden');
+  showProgress(0, 1);
+  lastAction = 'project';
 
   try {
     const result = await chrome.tabs.sendMessage(activeTabId, {
@@ -123,9 +189,9 @@ btnProject.addEventListener('click', async () => {
       projectName: currentContext.projectName
     });
 
-    if (result?.error) { showError(result.error); return; }
+    if (result?.error) throw new Error(result.error);
 
-    showProgress('Generating ZIP (' + result.count + ' conversations)...');
+    updateProgress(result.count, result.count);
 
     await chrome.runtime.sendMessage({
       action: 'downloadZip',
@@ -133,10 +199,17 @@ btnProject.addEventListener('click', async () => {
       folderName: result.folderName
     });
 
-    showResult('Exported ' + result.count + ' conversations as ZIP');
+    hideProgress();
+    showToast('success', 'Exported ' + result.count + ' conversations as ZIP');
   } catch (e) {
-    showError(e.message || 'Export failed');
+    hideProgress();
+    showToast('error', e.message || 'Export failed', doExportProject);
+  } finally {
+    setExporting(false);
   }
-});
+}
+
+btnChat.addEventListener('click', doExportChat);
+btnProject.addEventListener('click', doExportProject);
 
 detectContext();

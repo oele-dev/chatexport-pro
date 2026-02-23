@@ -3,43 +3,112 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IAProjectExport</title>
+  <title>ChatExport Pro</title>
   <link rel="stylesheet" href="../styles/popup.css">
 </head>
 <body>
+  <div class="bg-mesh"></div>
+
   <div class="container">
     <header>
-      <h1>IAProjectExport</h1>
-      <p class="subtitle" id="pageStatus">Detecting page...</p>
+      <div class="header-row">
+        <div class="logo-group">
+          <div class="logo-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+          </div>
+          <span class="logo-text">ChatExport Pro</span>
+        </div>
+        <span id="platformBadge" class="badge hidden">chatgpt.com</span>
+      </div>
     </header>
 
-    <div class="actions">
-      <button id="btnExportChat" class="btn btn-primary" disabled>
-        <span class="btn-icon">&#x1F4C4;</span>
-        Export This Chat
+    <!-- Empty state -->
+    <div id="emptyState" class="empty-state hidden">
+      <div class="empty-icon">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.4">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/>
+          <polyline points="9 15 12 12 15 15"/>
+        </svg>
+      </div>
+      <p class="empty-title">No chat detected</p>
+      <p class="empty-sub">Open <strong>chatgpt.com</strong> to get started</p>
+    </div>
+
+    <!-- Chat card -->
+    <div id="chatCard" class="glass-card hidden">
+      <div class="card-content">
+        <div class="card-icon chat-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+        </div>
+        <div class="card-text">
+          <p class="card-title" id="chatTitle">Conversation</p>
+          <p class="card-sub">Markdown</p>
+        </div>
+      </div>
+      <button id="btnExportChat" class="btn-export" title="Export">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
       </button>
+    </div>
 
-      <button id="btnExportProject" class="btn btn-secondary" disabled>
-        <span class="btn-icon">&#x1F4C1;</span>
-        Export Project
+    <!-- Project card -->
+    <div id="projectCard" class="glass-card hidden">
+      <div class="card-content">
+        <div class="card-icon project-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div class="card-text">
+          <p class="card-title" id="projectTitle">Project</p>
+          <p class="card-sub" id="projectSub">ZIP archive</p>
+        </div>
+      </div>
+      <button id="btnExportProject" class="btn-export" title="Export">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
       </button>
     </div>
 
-    <div id="progress" class="progress hidden">
-      <div class="spinner"></div>
-      <p id="progressText">Working...</p>
+    <!-- Progress -->
+    <div id="progressBar" class="glass-progress hidden">
+      <div class="progress-info">
+        <span class="progress-label" id="progressLabel">Exporting...</span>
+        <span class="progress-count" id="progressCount">0/0</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
     </div>
 
-    <div id="result" class="result hidden">
-      <p id="resultText"></p>
-    </div>
-
-    <div id="error" class="error hidden">
-      <p id="errorText"></p>
+    <!-- Toast -->
+    <div id="toast" class="toast hidden">
+      <div class="toast-content">
+        <span class="toast-icon" id="toastIcon"></span>
+        <span class="toast-text" id="toastText"></span>
+      </div>
+      <button id="toastRetry" class="btn-retry hidden">Retry</button>
     </div>
 
     <footer>
-      <p>v1.0 &mdash; ChatGPT support</p>
+      <span>v1.0</span>
     </footer>
   </div>
 

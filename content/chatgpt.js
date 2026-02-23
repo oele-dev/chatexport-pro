@@ -1,5 +1,5 @@
 /**
- * IAProjectExport — Content Script for ChatGPT
+ * ChatExport Pro — Content Script for ChatGPT
  * Runs in chatgpt.com origin → has cookie access for API calls
  */
 
@@ -53,7 +53,6 @@
     for (const h1 of h1s) {
       const text = h1.textContent?.trim();
       if (text && text !== 'ChatGPT' && text.length < 200) {
-        console.log('[IAProjectExport] Project name from h1:', text);
         return text;
       }
     }
@@ -77,12 +76,22 @@
   }
 
   async function api(path, token) {
-    const res = await fetch('https://chatgpt.com/backend-api' + path, {
-      headers: { 'Authorization': 'Bearer ' + token },
-      credentials: 'include'
-    });
-    if (!res.ok) throw new Error('API ' + res.status + ': ' + path);
-    return res.json();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch('https://chatgpt.com/backend-api' + path, {
+        headers: { 'Authorization': 'Bearer ' + token },
+        credentials: 'include',
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error('API ' + res.status + ': ' + path);
+      return res.json();
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('Request timed out: ' + path);
+      throw e;
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   async function fetchAllConversations(token) {
@@ -228,15 +237,28 @@
     for (const btn of buttons) {
       if (btn.textContent?.trim() === tabName) {
         btn.click();
-        // Wait for DOM to settle — poll until content changes or max 3s
-        for (let i = 0; i < 15; i++) {
-          await new Promise(r => setTimeout(r, 200));
-        }
-        console.log('[IAProjectExport] Clicked tab:', tabName);
+        // Wait for links to appear in DOM via MutationObserver (max 5s)
+        await new Promise((resolve) => {
+          const timeout = setTimeout(() => { observer.disconnect(); resolve(); }, 5000);
+          const observer = new MutationObserver(() => {
+            const links = document.querySelectorAll('a[href*="/c/"]');
+            if (links.length > 0) {
+              observer.disconnect();
+              clearTimeout(timeout);
+              resolve();
+            }
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          // Check immediately in case links already exist
+          if (document.querySelectorAll('a[href*="/c/"]').length > 0) {
+            observer.disconnect();
+            clearTimeout(timeout);
+            resolve();
+          }
+        });
         return true;
       }
     }
-    console.log('[IAProjectExport] Tab not found:', tabName);
     return false;
   }
 
@@ -262,12 +284,10 @@
       }
     }
 
-    console.log('[IAProjectExport] Scraped ' + convs.length + ' conversations from DOM');
     return convs;
   }
 
-  async function exportProject(projectId, projectName) {
-    console.log('[IAProjectExport] exportProject called with name:', projectName, 'id:', projectId);
+  async function exportProject(projectId, projectName, sendProgress) {
     const token = await getToken();
 
     // Scrape conversation list directly from the project page DOM
@@ -279,17 +299,19 @@
 
     const files = [];
     const folderName = safeFilename(projectName || 'project');
+    const total = projectConvs.length;
 
     // Build README
     let readme = '# ' + (projectName || 'Project Export') + '\n\n';
     readme += 'Exported: ' + new Date().toISOString() + '\n';
-    readme += 'Conversations: ' + projectConvs.length + '\n';
+    readme += 'Conversations: ' + total + '\n';
     readme += 'Source: ChatGPT\n\n';
     readme += '## Conversations\n\n';
 
     // Fetch and convert each conversation
-    for (let i = 0; i < projectConvs.length; i++) {
+    for (let i = 0; i < total; i++) {
       const summary = projectConvs[i];
+      if (sendProgress) sendProgress(i + 1, total);
       try {
         const conv = await api('/conversation/' + summary.id, token);
         const md = toMarkdown(conv);
@@ -300,14 +322,14 @@
         readme += '- ' + (summary.title || summary.id) + ' *(export failed)*\n';
       }
       // Small delay to avoid rate limiting
-      if (i < projectConvs.length - 1) {
+      if (i < total - 1) {
         await new Promise(r => setTimeout(r, 300));
       }
     }
 
     files.push({ path: folderName + '/README.md', content: readme });
 
-    return { files: files, folderName: folderName, count: projectConvs.length };
+    return { files: files, folderName: folderName, count: total };
   }
 
   // === Message Listener ===
@@ -322,16 +344,17 @@
       exportChat(msg.conversationId)
         .then(result => sendResponse({ success: true, ...result }))
         .catch(e => sendResponse({ error: e.message }));
-      return true; // async
+      return true;
     }
 
     if (msg.action === 'exportProject') {
-      exportProject(msg.projectId, msg.projectName)
+      const sendProgress = (current, total) => {
+        chrome.runtime.sendMessage({ action: 'exportProgress', current, total });
+      };
+      exportProject(msg.projectId, msg.projectName, sendProgress)
         .then(result => sendResponse({ success: true, ...result }))
         .catch(e => sendResponse({ error: e.message }));
-      return true; // async
+      return true;
     }
   });
-
-  console.log('[IAProjectExport] Content script loaded on', window.location.hostname);
 })();

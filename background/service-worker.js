@@ -1,5 +1,5 @@
 /**
- * IAProjectExport — Background Service Worker
+ * ChatExport Pro — Background Service Worker
  * Handles file downloads using data: URLs (no Blob/createObjectURL in SW)
  */
 

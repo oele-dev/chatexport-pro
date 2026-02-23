@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatExport Pro — Privacy Policy</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 48px 24px;
+      color: #1a1a1a;
+      line-height: 1.7;
+      background: #fff;
+    }
+    h1 { font-size: 28px; margin-bottom: 8px; }
+    .updated { color: #666; font-size: 14px; margin-bottom: 32px; }
+    h2 { font-size: 18px; margin-top: 32px; margin-bottom: 12px; }
+    p, li { font-size: 15px; margin-bottom: 12px; }
+    ul { padding-left: 24px; }
+    li { margin-bottom: 8px; }
+    a { color: #4a9eff; }
+    .footer { margin-top: 48px; padding-top: 24px; border-top: 1px solid #eee; font-size: 13px; color: #888; }
+  </style>
+</head>
+<body>
+  <h1>Privacy Policy</h1>
+  <p class="updated">ChatExport Pro — Last updated: February 23, 2026</p>
+
+  <h2>Overview</h2>
+  <p>ChatExport Pro is a Chrome extension that exports ChatGPT conversations to Markdown files. Your privacy is fundamental to how this extension is built.</p>
+
+  <h2>Data Collection</h2>
+  <p><strong>We do not collect any data.</strong> Specifically:</p>
+  <ul>
+    <li>No personal information is collected, stored, or transmitted</li>
+    <li>No analytics or tracking of any kind</li>
+    <li>No cookies are set by this extension</li>
+    <li>No data is stored in chrome.storage or any other persistent storage</li>
+    <li>No data is sent to any external server</li>
+  </ul>
+
+  <h2>How the Extension Works</h2>
+  <p>ChatExport Pro operates entirely within your browser:</p>
+  <ul>
+    <li>It only activates on <strong>chatgpt.com</strong> pages</li>
+    <li>It reads your conversation data directly from the ChatGPT page using your existing authenticated session</li>
+    <li>All data processing (Markdown conversion, ZIP generation) happens locally in your browser</li>
+    <li>Exported files are downloaded directly to your device — they never pass through any external server</li>
+  </ul>
+
+  <h2>Permissions</h2>
+  <p>The extension requests only the minimum permissions needed:</p>
+  <ul>
+    <li><strong>activeTab</strong> — To read the current ChatGPT page when you click the extension</li>
+    <li><strong>downloads</strong> — To save exported files to your device</li>
+    <li><strong>Host permission (chatgpt.com)</strong> — To access your ChatGPT conversation data for export</li>
+  </ul>
+
+  <h2>Third-Party Services</h2>
+  <p>This extension does not integrate with any third-party services, APIs, or analytics platforms. The only network requests made are to chatgpt.com, using your existing session cookies, to fetch your conversation data for export.</p>
+
+  <h2>Changes to This Policy</h2>
+  <p>If this policy changes, the updated version will be posted at this URL. The extension does not auto-update its privacy policy — you can check back here at any time.</p>
+
+  <h2>Contact</h2>
+  <p>For questions about this privacy policy, open an issue on the <a href="https://github.com/edicxon/chatexport-pro">GitHub repository</a>.</p>
+
+  <div class="footer">
+    <p>ChatExport Pro is open source and free to use.</p>
+  </div>
+</body>
+</html>

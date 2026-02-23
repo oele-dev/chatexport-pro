@@ -1,22 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "IAProjectExport",
+  "name": "ChatExport Pro",
   "version": "1.0.0",
-  "description": "Export AI project conversations, memory, and files to organized Markdown",
+  "description": "Export ChatGPT conversations and full projects to clean Markdown. Single chats or entire projects as ZIP.",
   "permissions": [
     "activeTab",
     "downloads"
   ],
   "host_permissions": [
-    "https://chatgpt.com/*",
-    "https://chat.openai.com/*"
+    "https://chatgpt.com/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js"
   },
   "content_scripts": [
     {
-      "matches": ["https://chatgpt.com/*", "https://chat.openai.com/*"],
+      "matches": ["https://chatgpt.com/*"],
       "js": ["content/chatgpt.js"],
       "run_at": "document_idle"
     }
@@ -33,5 +32,6 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "homepage_url": "https://github.com/oele-dev/chatexport-pro"
 }
